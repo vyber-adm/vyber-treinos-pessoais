@@ -694,7 +694,8 @@ function pzRow(i){if(pzE==i.id)return`<div class="dzi" style="flex-wrap:wrap"><i
 const pzInput=(k,p)=>`${k=="co"?`<div class="row"><input id="pzd" type="date" value="${today()}"><input id="pzh" type="time"></div>`:""}<div class="row"><input id="pzi${p||""}" placeholder="Adicionar…"><button class="p n" onclick="pzAdd('${k}','${p||""}')">+</button></div>`;
 function pzCons(k){const out=[];let st=0,on=true;for(let i=0;i<365;i++){const x=new Date();x.setDate(x.getDate()-i);const d=x.toLocaleDateString("sv"),s=pzStat(k,d),full=s.t&&s.n==s.t;if(i<28)out.unshift(`<span class="dot ${full?"on":""}" ${!full&&s.n?'style="background:var(--gd)"':""}>${d.slice(8)}</span>`);if(on){if(full)st++;else if(i)on=false}}
  return`<div class="c"><h2>Consistência</h2><p><b class="g">${st}</b> dia(s) seguidos completos</p>${out.join("")}<p class="mu">Verde: tudo feito. Verde escuro: parte feita.</p></div>`}
-const pzList=(t,L,extra)=>`<div class="c"><h2>${t}</h2>${L.length?L.map(pzRow).join(""):'<p class="mu">Nada por aqui ainda.</p>'}${extra||""}</div>`;
+const pzProg=L=>{if(!L.length||L.some(i=>i.k!="c"))return"";const n=L.filter(i=>pzChk(today(),i.id)).length,p=n/L.length*100;return`<p><b>${n}/${L.length}</b> concluídos</p><div class="bar" role="progressbar" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p}%"></i></div>`};
+const pzList=(t,L,extra)=>`<div class="c"><h2>${t}</h2>${pzProg(L)}${L.length?L.map(pzRow).join(""):'<p class="mu">Nada por aqui ainda.</p>'}${extra||""}</div>`;
 const pzOpen=k=>S.pessoal.items.filter(i=>i.k==k&&!i.hide&&(!i.done||i.done==today()));
 function pzHoje(){const d=today(),co=pzOpen("co").filter(i=>i.date<=d),lb=S.pessoal.notes.filter(n=>n.type=="lembrete"&&n.date&&n.date<=d);
  return`<input placeholder="Pesquisar no Meu Dia" value="${e(pzQ)}" oninput="pzFind(this.value)"><div id="pzres"></div>${lDay()}${grEntrada()}<div class="c">${pzBar("Cuidados",pzStat("c",d))}${pzBar("Hábitos",pzStat("h",d))}</div>${lb.length?`<div class="c"><h2>Lembretes</h2>${lb.map(n=>`<button class="s" onclick="pzs='notas';pzOpenN('${n.id}')">⏰ ${e(n.t||n.x.slice(0,40))}</button> `).join("")}</div>`:""}${pzList("Tarefas",pzPri(pzOpen("ta")),pzInput("ta"))}${pzDaily("h",d).length?pzList("Hábitos",pzDaily("h",d),pzInput("h")):""}${co.length?pzList("Compromissos",co):""}${pzAll("me").some(i=>!i.done)?pzList("Metas",pzAll("me").filter(i=>!i.done)):""}`}
@@ -1510,40 +1511,6 @@ window.nvSair=()=>{grava({});lista=null;msgN="";render()};
 const auto=agora=>{const s=ses();if(!ready||ocupado||!s.auto||!s.rt||!navigator.onLine)return;if(!agora&&Date.now()-(s.ultimo||0)<12e4)return;if(soma(JSON.stringify(S))===s.marca)return;ocupado=true;enviar().catch(x=>console.warn(x)).finally(()=>ocupado=false)};
 setTimeout(auto,15000);setInterval(auto,3e4);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")auto(true)});
-const pf=perfil;perfil=function(){const h=pf(),b=h.indexOf("<summary><i>💾</i>"),p=h.lastIndexOf("</details>",b);if(b<0||p<0)return h;
- return h.slice(0,p)+[["cuim","Cuidados da manhã"],["cuit","Cuidados da tarde"]].map(([k,l])=>`<div class="pfl"><span>🧴 ${l}</span><input type="time" aria-label="Horário: ${l}" value="${hc(k)}" onchange="hrSet('${k}',this.value)"></div>`).join("")+h.slice(p)};
-ntSoon();
-})();
-</script>
-<script>
-/* ===== Backup na nuvem (Supabase): cópia do backup completo; os dados continuam salvos no aparelho ===== */
-(()=>{
-const U="https://zbbcuegoyhjobzafwdim.supabase.co",K="sb_publishable_N8hKgFat67pGmfYIBpVOQA_JCHZSdat",MAX=7;
-let msgN="",lista=null,ocupado=false;
-const ses=()=>jget("vyber_cloud",{}),grava=v=>jset("vyber_cloud",v);
-async function api(path,o={},tk){const r=await fetch(U+path,{...o,headers:{apikey:K,...(tk?{Authorization:"Bearer "+tk}:{}),...(o.headers||{})}});
- if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.msg||j.error_description||j.message||"erro "+r.status)}return r}
-const json=(b,extra={})=>({method:"POST",headers:{"Content-Type":"application/json",...extra},body:JSON.stringify(b)});
-const guarda=j=>grava({...ses(),at:j.access_token,rt:j.refresh_token,exp:Date.now()+j.expires_in*1e3,uid:j.user.id,email:j.user.email});
-async function token(){let s=ses();if(!s.rt)throw new Error("entre na sua conta");if(Date.now()>s.exp-6e4){guarda(await(await api("/auth/v1/token?grant_type=refresh_token",json({refresh_token:s.rt}))).json());s=ses()}return s.at}
-async function roda(f){if(ocupado)return;ocupado=true;msgN="Aguarde…";render();try{await f()}catch(x){msgN="❌ "+(x.message||x)}ocupado=false;render()}
-window.nvEntrar=criar=>{const email=$("nve").value.trim(),password=$("nvs").value;roda(async()=>{if(!email||password.length<8)throw new Error("informe o e-mail e uma senha com 8 caracteres ou mais");
- const j=await(await api(criar?"/auth/v1/signup":"/auth/v1/token?grant_type=password",json({email,password}))).json();
- if(j.access_token){guarda(j);msgN="✅ Conectado."}else msgN="📧 Confirme pelo link enviado ao seu e-mail e depois toque em Entrar."})};
-async function pacote(){const o=JSON.parse(JSON.stringify(S));o._vyber={v:APPV,ts:Date.now(),fx:FX,ui:UI};o.cuFiles=await cuFiles();o._sum=soma(JSON.stringify(o));return JSON.stringify(o)}
-async function listar(){const t=await token(),u=ses().uid;lista=await(await api("/storage/v1/object/list/backups",json({prefix:u,limit:100,sortBy:{column:"name",order:"desc"}}),t)).json()}
-async function enviar(){if(!ready)throw new Error("o app ainda está carregando");const t=await token(),u=ses().uid,marca=soma(JSON.stringify(S));
- await api("/storage/v1/object/backups/"+u+"/"+Date.now()+".json",{method:"POST",headers:{"Content-Type":"application/json"},body:await pacote()},t);
- grava({...ses(),ultimo:Date.now(),marca,auto:1});await listar();
- const dias=new Set(),fica=lista.filter((f,i)=>{const d=new Date(parseInt(f.name)).toDateString(),novo=!dias.has(d);dias.add(d);return i<5||(novo&&dias.size<=MAX)});const velhos=lista.filter(f=>!fica.includes(f)).map(f=>u+"/"+f.name);if(velhos.length){await api("/storage/v1/object/backups",{...json({prefixes:velhos}),method:"DELETE"},t);lista=fica}}
-window.nvEnviar=()=>roda(async()=>{await enviar();msgN="✅ Cópia enviada."});
-window.nvListar=()=>roda(async()=>{await listar();msgN=lista.length?"":"Nenhuma cópia na nuvem."});
-window.nvRestaurar=n=>roda(async()=>{const r=await api("/storage/v1/object/authenticated/backups/"+ses().uid+"/"+n,{},await token());
- await imp(new File([await r.text()],"nuvem.json"));grava({...ses(),auto:0});msgN="Confira e confirme a restauração no cartão Backup e dados."});
-window.nvSair=()=>{grava({});lista=null;msgN="";render()};
-/* envio diário: só depois do primeiro envio manual neste aparelho, para um app vazio não substituir as cópias boas */
-const auto=()=>{const s=ses();if(ready&&!ocupado&&s.auto&&s.rt&&navigator.onLine&&Date.now()-(s.ultimo||0)>864e5){ocupado=true;enviar().catch(x=>console.warn(x)).finally(()=>ocupado=false)}};
-setTimeout(auto,15000);setInterval(auto,36e5);
 const pf=perfil;perfil=function(){const s=ses(),h=pf().replace("Seus dados ficam somente neste aparelho.","Seus dados ficam neste aparelho e, se você ativar, também na nuvem."),p=h.lastIndexOf("<details",h.indexOf("<summary><i>🔊</i>"));if(p<0)return h;
  const c=s.rt?`<p>Conta: <b>${e(s.email)}</b><br>Último envio: <b>${s.ultimo?fmtD(s.ultimo):"sem registro"}</b></p><button class="p" onclick="nvEnviar()">Enviar cópia agora</button> <button onclick="nvListar()">Ver cópias</button> <button onclick="nvSair()">Sair</button>${(lista||[]).map(f=>`<div class="pfl"><span>${fmtD(parseInt(f.name))}</span><button class="s" onclick="nvRestaurar('${e(f.name)}')">Restaurar</button></div>`).join("")}<p class="mu">Depois do primeiro envio, o app envia sozinho quando algo muda. Ficam as 5 mais recentes e a última de cada dia recente.</p>`
  :`<input id="nve" type="email" placeholder="E-mail" autocomplete="username"><input id="nvs" type="password" placeholder="Senha (mínimo 8)" autocomplete="current-password"><button class="p" onclick="nvEntrar(false)">Entrar</button> <button onclick="nvEntrar(true)">Criar conta</button>`;
