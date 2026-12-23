@@ -151,7 +151,7 @@ async function init(){if(!HD)day=new Date().getDay()||1;
  if(!S.plan.d){S.plan.d=mkSeed();S.plan.v=2;S.plan.rev=FICHA_REV;if(!cache)savePlan()}
  else if(S.plan.v!==2){const o=S.plan.d,M={1:3,2:1,3:2,4:6,5:4,6:5},n={};for(const k in M)if(o[M[k]])n[k]=o[M[k]];for(const k in o)if(!(k in M)&&!(k in n))n[k]=o[k];S.plan.d=n;S.plan.v=2;if(!cache)savePlan()}
  let fr=null;if(S.plan.rev!==FICHA_REV){fr=applyFicha(S.plan.d);S.plan.rev=FICHA_REV;if(!cache)savePlan()}
- let c4=0;for(const k in S.plan.d)(S.plan.d[k].ex||[]).forEach(x=>{if(x.sets!==4){x.sets=4;c4=1}});if(c4&&!cache)savePlan();
+ let c4=0;for(const k in S.plan.d)(S.plan.d[k].ex||[]).forEach(x=>{if(!x.sets){x.sets=4;c4=1}});if(c4&&!cache)savePlan();
  msg="";chkGoals();dzInit();try{const r=localStorage.getItem("vyber_ses");if(r&&!ses){ses=JSON.parse(r);toast("Treino em andamento restaurado.");setTimeout(runRest)}ready=true}catch(_){}if(fr){if(fr.miss.length)msg="Ficha atualizada, mas não foi possível aplicar: "+fr.miss.join("; ");else setTimeout(()=>toast("Ficha atualizada: "+fr.n+" exercícios (nomes, descansos e técnicas)."),400)}}catch(x){msg="Erro ao carregar: "+(x.message||x)}
  render();}
 function go(t,s){const same=t==tab&&!inS;tab=t;inS=false;$("prov").hidden=true;if(s)sub=s;else if(same){if(t=="evo")cx=null;if(t=="train"){edx=null;hx=null}}render();scrollTo(0,0)}
@@ -241,11 +241,11 @@ ${op?line(h.map(q=>({y:Math.max(...q.sets.map(s=>s.l))})),v=>v+" kg")+h.slice(-6
 <button class="s" onclick="hx=${op?"null":`'${x.id}'`};render()">${op?"Ocultar":"Histórico"}</button> <button class="s" onclick="evx(${i})">Evolução</button> <button class="s" onclick="edx=${i};render()">Editar</button> <button class="s d" onclick="delEx(${i})">${CF=="dx"+i?"Confirmar exclusão":"Excluir"}</button></div>`}).join("")||'<p class="mu">Nenhum exercício neste dia.</p>'}
 <div class="c"><h2>${ed!=null&&L[ed]?"Editar exercício":"Novo exercício"}</h2>${exForm(ed!=null&&L[ed]?L[ed]:{})}<button class="p" onclick="saveEx()">Salvar</button> ${ed!=null?'<button onclick="edx=null;render()">Cancelar</button>':""}</div>`}
 function exForm(x){return`<input id="xn" placeholder="Nome do exercício" value="${e(x.name)}"><select id="xg">${G.map(g=>`<option ${x.group==g?"selected":""}>${g}</option>`).join("")}</select>
-<div class="row"><input id="xs" value="4 séries (padrão)" disabled><input id="xr" placeholder="Reps (ex: 8-12)" value="${e(x.reps)}"></div>
+<div class="row"><input id="xs" type="number" min="1" max="20" inputmode="numeric" aria-label="Número de séries" placeholder="Séries" value="${parseInt(x.sets)||4}"><input id="xr" placeholder="Reps (ex: 8-12)" value="${e(x.reps)}"></div>
 <div class="row"><input id="xd" placeholder="Descanso (ex: 90 ou 1min30; 0 = sem)" value="${e(x.rest)}"><input id="xi" placeholder="RIR" inputmode="numeric" value="${e(x.rir)}"><input id="xl" placeholder="Carga kg" inputmode="decimal" value="${e(x.load)}"></div>
 <div class="mu">Técnica</div><select id="xt"><option value="">Normal</option><option value="dr" ${x.tech=="dr"?"selected":""}>Drop Set</option><option value="rp" ${x.tech=="rp"?"selected":""}>Rest-Pause</option></select>
 <input id="xo" placeholder="Observações" value="${e(x.note)}"><input id="xu" placeholder="Link de imagem/demonstração (https, opcional)" value="${e(x.img)}">`}
-function saveEx(){const n=$("xn").value.trim();if(!n)return toast("Informe o nome.");const L=PD()[day].ex,o={id:uid(),name:n,group:$("xg").value,sets:4,reps:$("xr").value||"8-12",rest:parseRest($("xd").value),tech:$("xt").value,rir:$("xi").value,load:$("xl").value,note:$("xo").value,img:$("xu").value};
+function saveEx(){const n=$("xn").value.trim();if(!n)return toast("Informe o nome.");const L=PD()[day].ex,o={id:uid(),name:n,group:$("xg").value,sets:Math.min(20,Math.max(1,parseInt($("xs").value)||4)),reps:$("xr").value||"8-12",rest:parseRest($("xd").value),tech:$("xt").value,rir:$("xi").value,load:$("xl").value,note:$("xo").value,img:$("xu").value};
  if(edx!=null&&L[edx]){o.id=L[edx].id;L[edx]=o}else L.push(o);edx=null;savePlan();render()}
 function mv(i,d){const L=PD()[day].ex,j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];savePlan();render()}
 function delEx(i){ask("dx"+i,()=>{PD()[day].ex.splice(i,1);savePlan();render()})}
