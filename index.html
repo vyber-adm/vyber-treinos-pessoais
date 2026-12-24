@@ -222,7 +222,7 @@ function home(){
  const days=[];for(let i=27;i>=0;i--){const d=new Date(Date.now()-i*864e5).toLocaleDateString("sv"),t=S.workouts.some(z=>z.date==d);days.push(`<span class="dot ${t?"on":""}">${d.slice(8)}</span>`)}
  const wp=S.measures.filter(m=>m.peso).map(m=>({y:m.peso}));
  return`${hdr()}
-${P[w]?card(w,"Treino de hoje")+(done?'<p class="g">✅ Já há treino registrado hoje.</p>':""):'<div class="c"><div class="mu">Hoje</div><div class="big g">Descanso</div><p class="mu">Sem treino programado no domingo.</p></div>'}
+${P[w]?(done?'<div class="c"><div class="big g">✅ Treino de hoje concluído</div></div>':card(w,"Treino de hoje")):'<div class="c"><div class="mu">Hoje</div><div class="big g">Descanso</div><p class="mu">Sem treino programado no domingo.</p></div>'}
 ${rmHome()}${ahHome()}
 <div class="grid"><div class="c"><div class="mu">Treinos na semana</div><div class="big">${wk.length}/6</div></div><div class="c"><div class="mu">Volume na semana</div><div class="big">${Math.round(vk)} kg</div></div><div class="c"><div class="mu">Séries (7 dias)</div><div class="big">${vt}</div></div></div>
 <div class="c"><h3>Evolução do volume por sessão</h3>${line(rc.map(z=>({y:Math.round(z.vol)})),v=>v+" kg")}</div>
@@ -245,8 +245,9 @@ function exForm(x){return`<input id="xn" placeholder="Nome do exercício" value=
 <div class="row"><input id="xd" placeholder="Descanso (ex: 90 ou 1min30; 0 = sem)" value="${e(x.rest)}"><input id="xi" placeholder="RIR" inputmode="numeric" value="${e(x.rir)}"><input id="xl" placeholder="Carga kg" inputmode="decimal" value="${e(x.load)}"></div>
 <div class="mu">Técnica</div><select id="xt"><option value="">Normal</option><option value="dr" ${x.tech=="dr"?"selected":""}>Drop Set</option><option value="rp" ${x.tech=="rp"?"selected":""}>Rest-Pause</option></select>
 <input id="xo" placeholder="Observações" value="${e(x.note)}"><input id="xu" placeholder="Link de imagem/demonstração (https, opcional)" value="${e(x.img)}">`}
+function edAtual(){const id=ses.ex[ses.i].x.id,i=PD()[ses.wd].ex.findIndex(z=>z.id==id);if(i<0)return toast("Exercício não está mais na ficha.");day=ses.wd;edx=i;hx=null;inS=false;tab="train";render();$("xn").scrollIntoView({block:"center"})}
 function saveEx(){const n=$("xn").value.trim();if(!n)return toast("Informe o nome.");const L=PD()[day].ex,o={id:uid(),name:n,group:$("xg").value,sets:Math.min(20,Math.max(1,parseInt($("xs").value)||4)),reps:$("xr").value||"8-12",rest:parseRest($("xd").value),tech:$("xt").value,rir:$("xi").value,load:$("xl").value,note:$("xo").value,img:$("xu").value};
- if(edx!=null&&L[edx]){o.id=L[edx].id;L[edx]=o}else L.push(o);edx=null;savePlan();render()}
+ if(edx!=null&&L[edx]){o.id=L[edx].id;L[edx]=o;const q=ses&&ses.wd==day&&ses.ex.find(z=>z.x.id==o.id);if(q){q.x=o;while(q.sets.length<o.sets)q.sets.push({r:"",l:o.load||"",rir:"",done:false,drops:[],rp:[]});while(q.sets.length>o.sets&&!q.sets[q.sets.length-1].done)q.sets.pop();keepSes()}}else L.push(o);edx=null;savePlan();render()}
 function mv(i,d){const L=PD()[day].ex,j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];savePlan();render()}
 function delEx(i){ask("dx"+i,()=>{PD()[day].ex.splice(i,1);savePlan();render()})}
 function startWk(wd){if(ses){const o=ses.wd!=wd;resumeWk();if(o)toast("Você já tem um treino em andamento. Finalize ou saia dele para iniciar outro.");return}const D=PD()[wd];if(!D||!D.ex.length)return toast("A ficha deste treino está vazia.");
@@ -258,7 +259,7 @@ function sessionView(){const q=ses.ex[ses.i],x=q.x,h=hist(x.name),ls=h.length?h[
 <div class="tabs">${ses.ex.map((z,j)=>`<button class="s ${j==ses.i?"p":""}" onclick="ses.i=${j};render()">${z.fin?"✓ ":""}${j+1}</button>`).join("")}</div>
 <div class="c"><h1>${e(x.name)}</h1><div class="mu">${e(x.group)} · meta ${e(x.sets)}×${e(x.reps)}${x.rir!==""?" · RIR "+e(x.rir):""} </div><div style="margin:6px 0"><span class="chip g">⏱ Descanso: ${fmtRest(x.rest)}</span> ${techChip(x.tech)}</div>${x.tech=="dr"?'<p class="mu">⬇ <b>Drop Set</b>: faça a série normal e, ao terminar, reduza a carga e continue as repetições. Registre a carga inicial na série e as cargas reduzidas logo abaixo.</p>':x.tech=="rp"?'<p class="mu">⏸ <b>Rest-Pause</b>: faça a série até perto da falha, descanse 15–20 s e faça mais repetições. O campo Reps é a 1ª etapa; use “Pausa” para registrar as demais.</p>':""}${x.img&&/^https:/.test(x.img)?`<img src="${e(x.img)}" style="max-width:100%;border-radius:12px;margin-top:8px">`:""}${x.note?`<p class="mu">📝 ${e(x.note)}</p>`:""}<p class="mu">Último treino: ${e(ls)}</p>${sessInfo(x.name)}</div>
 <div class="c"><div class="set mu"><span>Sér.</span><span>Reps</span><span>Carga kg</span><span>RIR</span><span></span></div>${q.sets.map((s,k)=>`<div class="set ${s.done?"done":""}"><span>${k+1}</span><input inputmode="numeric" value="${e(s.r)}" placeholder="${e(hist(x.name).slice(-1)[0]?.sets[k]?.r??x.reps)}" oninput="ses.ex[ses.i].sets[${k}].r=this.value"><input inputmode="decimal" value="${e(s.l)}" oninput="ses.ex[ses.i].sets[${k}].l=this.value"><input inputmode="numeric" value="${e(s.rir)}" oninput="ses.ex[ses.i].sets[${k}].rir=this.value"><button class="s ${s.done?"p":""}" onclick="doneSet(${k})">✓</button></div>${techPanel(x.tech,s,k)}`).join("")}
-<div class="row"><button class="s" onclick="setAdd()">＋ Série</button><button class="s" onclick="setDel()">− Série</button><button class="s" onclick="copyLast()">Copiar última</button></div>
+<div class="row"><button class="s" onclick="edAtual()">✎ Editar exercício</button><button class="s" onclick="setAdd()">＋ Série</button><button class="s" onclick="setDel()">− Série</button><button class="s" onclick="copyLast()">Copiar última</button></div>
 <input placeholder="Observações deste exercício" value="${e(q.note)}" oninput="ses.ex[ses.i].note=this.value">
 <button class="${q.fin?"p":""}" style="width:100%;margin-top:6px" onclick="ses.ex[ses.i].fin=!ses.ex[ses.i].fin;render()">${q.fin?"✓ Exercício concluído":"Marcar exercício como concluído"}</button></div>
 <div class="row">${ses.i>0?'<button onclick="ses.i--;render()">← Anterior</button>':""}${ses.i<ses.ex.length-1?'<button class="p" onclick="ses.i++;render()">Próximo →</button>':'<button class="p" onclick="finish()">Finalizar treino</button>'}</div>`}
@@ -308,8 +309,9 @@ function his(){const L=[...S.workouts].reverse();if(!L.length)return'<p class="m
 function eS(ts,i,k,f,v){const w=S.workouts.find(z=>z.ts==ts);w.ex[i].sets[k][f]=num(v);w.vol=w.ex.reduce((a,q)=>a+q.sets.reduce((b,s)=>b+setVol(s),0),0);save("w"+ts,w)}
 function delW(ts){ask("dw"+ts,()=>{S.workouts=S.workouts.filter(z=>z.ts!=ts);db&&db.doc(base+"/w"+ts).delete();render()})}
 function evo(){
- const t=`<div class="tabs">${[["car","Cargas"],["pr","Recordes"],["meta","Metas"],["cmp","Comparar"],["mes","Mensal"],["med","Medidas"],["mus","Músculos"],["rec","Recuperação"],["his","Sessões"],["rel","Relatório"],["ia","Treinador IA"]].map(a=>`<button class="${sub==a[0]?"on":""}" onclick="sub='${a[0]}';if(sub=='car')cx=null;render()">${a[1]}</button>`).join("")}</div>`;
- return`<h1>Evolução</h1>`+t+({car,pr:prt,meta:metaT,cmp:cmpT,mes:mesT,med,mus,rec,his,rel,ia}[sub]||car)()}
+ const t=`<div class="tabs">${[["dias","Por dia"],["car","Cargas"],["pr","Recordes"],["meta","Metas"],["cmp","Comparar"],["mes","Mensal"],["med","Medidas"],["mus","Músculos"],["rec","Recuperação"],["his","Sessões"],["rel","Relatório"],["ia","Treinador IA"]].map(a=>`<button class="${sub==a[0]?"on":""}" onclick="sub='${a[0]}';if(sub=='car')cx=null;render()">${a[1]}</button>`).join("")}</div>`;
+ return`<h1>Evolução</h1>`+t+({dias:diasT,car,pr:prt,meta:metaT,cmp:cmpT,mes:mesT,med,mus,rec,his,rel,ia}[sub]||diasT)()}
+function diasT(){return[1,2,3,4,5,6,0].map(d=>{const L=S.workouts.filter(w=>(w.wd??new Date(w.date+"T12:00").getDay())==d).reverse();if(!L.length)return"";return`<div class="c"><h2>${["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"][d]}</h2>${L.map((w,j)=>`<details ${j?"":"open"}><summary>${dm(w.ts)} · Treino ${e(w.day)} · ${Math.round(w.dur/60)} min · ${Math.round(w.vol)} kg</summary>${w.ex.map(x=>`<p class="mu"><b>${e(x.name)}</b><br>${x.sets.map(z=>z.l+"kg×"+z.r).join(", ")}</p>`).join("")}</details>`).join("")}</div>`}).join("")||'<div class="c"><p class="mu">Nenhum treino concluído ainda.</p></div>'}
 const MF=[["peso","Peso (kg)"],["altura","Altura (cm)"],["braco","Braço (cm)"],["antebraco","Antebraço (cm)"],["torax","Tórax (cm)"],["cintura","Cintura (cm)"],["quadril","Quadril (cm)"],["coxa","Coxa (cm)"],["pant","Panturrilha (cm)"]];
 function med(){const L=S.measures;return`<div class="c"><h2>Nova avaliação</h2><div class="grid">${MF.map(f=>`<div><div class="mu">${f[1]}</div><input id="m_${f[0]}" inputmode="decimal"></div>`).join("")}</div><button class="p" onclick="saveMed()">Salvar medidas</button></div>
 ${MF.map(f=>{const p=L.filter(m=>m[f[0]]).map(m=>({y:m[f[0]]}));return p.length?`<div class="c"><h3>${f[1]}</h3>${line(p)}<div class="mu">Último: ${p[p.length-1].y} (${L.filter(m=>m[f[0]]).slice(-1)[0].date})</div></div>`:""}).join("")}
@@ -803,7 +805,16 @@ org|org|7|1|🗓️|Sete dias planejados|7 dias com planejamento concluído
 org|org|30|2|🧭|Organização total|30 dias com planejamento concluído
 fin|fm|1|1|🎯|Meta alcançada|Alcance uma meta financeira
 fin|fm|1|1|🐷|Economia concluída|Complete uma meta de economia
-fin|fm|3|2|💎|Três conquistas financeiras|Alcance 3 metas`.split("\n").map(l=>{const[k,me,m,r,i,n,d]=l.split("|");return{id:k+"-"+me+m+"-"+n,k,me,m:+m,r:+r,i,n,d}});
+fin|fm|3|2|💎|Três conquistas financeiras|Alcance 3 metas
+tre|w|5|1|🔥|Ritmo de treino|Conclua 5 treinos
+tre|w|200|3|🦾|200 treinos|Conclua 200 treinos
+con|seq|100|3|🌟|100 dias seguidos|Mantenha 100 dias de sequência
+con|seq|365|3|👑|Um ano de constância|Mantenha 365 dias de sequência
+hab|c|500|3|🏅|500 hábitos|Conclua 500 hábitos
+pro|ta|500|3|🚀|500 tarefas|Conclua 500 tarefas
+lei|fim|10|2|📚|10 livros|Termine 10 livros
+lei|fim|25|3|🎓|25 livros|Termine 25 livros
+org|org|100|3|🗂️|100 dias organizado|Alcance 100 na organização`.split("\n").map(l=>{const[k,me,m,r,i,n,d]=l.split("|");return{id:k+"-"+me+m+"-"+n,k,me,m:+m,r:+r,i,n,d}});
 const CQG=`hsc:dev:habilidades concluídas no Mapa|1 0 👣 Primeiro passo;5 1 🌱 Aprendiz;10 2 🚀 Evoluindo;20 3 🧭 Independente
 hsm:dev:habilidades dominadas|30 4 👑 Mestre das habilidades
 hsk:dev:categorias com habilidade aprendida|5 2 🧰 Faz-tudo
@@ -1106,12 +1117,12 @@ function ntBadge(novas){const b=$("bell");if(!b)return;const n=S.notif.list.filt
  if(novas){b.classList.remove("ring");void b.offsetWidth;b.classList.add("ring")}}
 function ntToggle(){ntOpen=!ntOpen;ntCfg=ntClr=false;if(ntOpen)ntSync();ntDraw()}
 function ntSave(){save("notif",S.notif);ntBadge();ntDraw()}
-function ntRead(i){const n=S.notif.list[i];if(n){n.read=true;ntSave()}}
+function ntRead(i){const n=S.notif.list[i];if(n)ntDel(i)}
 function ntDel(i){S.notif.list.splice(i,1);ntSave()}
-function ntAll(){S.notif.list.forEach(n=>n.read=true);ntSave()}
+function ntAll(){S.notif.list=[];ntSave()}
 function ntClear(){if(!ntClr){ntClr=true;return ntDraw()}ntClr=false;S.notif.list=[];ntSave()}
 function ntCat(k,v){S.notif.cfg[k]=v;ntSave();ntSync()}
-function ntGo(i){const n=S.notif.list[i];if(!n)return;n.read=true;ntOpen=false;ntSave();const g=n.go;pzN=pzE=null;
+function ntGo(i){const n=S.notif.list[i];if(!n)return;S.notif.list.splice(i,1);ntOpen=false;ntSave();const g=n.go;pzN=pzE=null;
  if(g.a=="treino"){day=g.d;edx=hx=null;go("train")}else if(g.a=="evo")go("evo",g.s);else if(g.a=="fin"){fnT=g.t;fnM=today().slice(0,7);fnEd=null;go("fin")}
  else{if(g.a=="rot"){pzs="rot";pzK=g.k}else if(g.a=="cal"){pzs="cal";pzDia=g.d;pzMes=g.d.slice(0,7)}else if(g.a=="liv"){pzs="liv";lT=g.t;lB=g.b||null;lEs=lEb=null}else if(g.a=="xp")pzs="xp";else{pzs="notas";go("dia");if(S.pessoal.notes.some(z=>z.id==g.id))pzOpenN(g.id);return}go("dia")}}
 function ntDraw(){const el=$("ntp");el.hidden=!ntOpen;if(!ntOpen)return;const L=S.notif.list,sc=el.querySelector(".ntbox"),y=sc?sc.scrollTop:0;
@@ -1143,6 +1154,8 @@ const RM=["Sabonete facial","Gelo no rosto","Raspar a língua","Escovar os dente
 function rmSeed(){const P=S.pessoal;if(!ready||P.rm)return;
  const L=RM.map(t=>{const i=P.items.find(z=>z.k=="c"&&z.per=="m"&&!z.del&&calNorm(z.t)==calNorm(t));return i||{id:uid(),k:"c",t,from:today(),per:"m"}});
  P.items=P.items.filter(i=>!L.includes(i)).concat(L);P.rm=1;pzSave()}
+const solAdd=()=>{if(!ready||S.pessoal.items.some(i=>i.id=="sol20"))return;S.pessoal.items.push({id:"sol20",k:"c",per:"m",from:today(),t:"Tomar sol (20 min)"});save("pessoal",S.pessoal);render()};
+setInterval(solAdd,1500);
 const rmDia=d=>{const L=pzDaily("c",d).filter(i=>i.per=="m"),f=L.filter(i=>pzChk(d,i.id));return{L,f,full:L.length>0&&f.length==L.length}};
 function rmResumo(){const T=today(),dias=Object.keys(S.pessoal.checks).filter(d=>d<=T).sort(),full=dias.filter(d=>rmDia(d).full);
  let seq=0,d=rmDia(T).full?T:cqDia(T,-1);while(rmDia(d).full){seq++;d=cqDia(d,-1)}
@@ -1417,7 +1430,7 @@ function hDel(id){ask("hd"+id,()=>{S.pessoal.desafios=hDes().filter(z=>z.id!=id)
 const hBar=p=>`<div class="bar"><i style="width:${Math.min(100,p)}%"></i></div>`;
 function hResumo(){const d=today(),c=pzStat("c",d),hb=pzStat("h",d),M=dzDay(d).meals,md=M.filter(m=>m.done).length,w=S.workouts.some(z=>z.date==d),plan=!!PD()[new Date().getDay()]?.ex.length,lr=lAt(d).length>0,quer=lr||S.lei.goals.some(g=>g.k=="pd"||g.k=="md")||S.lei.books.some(b=>b.status=="Lendo"),meta=num(S.profile.goals.water),ag=S.nut[d]?.water||0,P=[];
  const linha=(ic,l,v,id,p)=>{if(p!=null)P.push(p);return`<button class="hrow" onclick="${id}"><span>${ic} ${l}</span><b class="${p>=1?"g":""}">${v}</b></button>`};
- const L=linha("🧴","Cuidados",c.t?c.n+" de "+c.t:"Sem cadastro","hGo('hc')",c.t?c.n/c.t:null)+(hb.t?linha("✅","Hábitos",hb.n+" de "+hb.t,"pzs='rot';pzK='h';go('dia')",hb.n/hb.t):"")+linha("🥗","Alimentação",M.length?md+" de "+M.length:"Sem plano","hGo('ha')",M.length?md/M.length:null)+linha("🏋️","Treino",w?"Realizado":plan?"Pendente":"Descanso","hGo('ht')",w?1:plan?0:null)+linha("📚","Leitura",lr?"Realizada":quer?"Pendente":"Sem meta","pzs='liv';lT='reg';go('dia')",quer?+lr:null)+(meta?linha("💧","Água",ag+" de "+meta+" ml","hGo('hw')",Math.min(1,ag/meta)):"");
+ const L=linha("🧴","Cuidados",c.t?c.n+" de "+c.t:"Sem cadastro","hGo('hc')",c.t?c.n/c.t:null)+(hb.t?linha("✅","Hábitos",hb.n+" de "+hb.t,"pzs='rot';pzK='h';go('dia')",hb.n/hb.t):"")+linha("☀️","Tomar sol 20 min",pzChk(d,"sol20")?"Feito":"Pendente","hGo('hc')",null)+linha("🥗","Alimentação",M.length?md+" de "+M.length:"Sem plano","hGo('ha')",M.length?md/M.length:null)+linha("🏋️","Treino",w?"Realizado":plan?"Pendente":"Descanso","hGo('ht')",w?1:plan?0:null)+linha("📚","Leitura",lr?"Realizada":quer?"Pendente":"Sem meta","pzs='liv';lT='reg';go('dia')",quer?+lr:null)+(meta?linha("💧","Água",ag+" de "+meta+" ml","hGo('hw')",Math.min(1,ag/meta)):"");
  const p=P.length?Math.round(P.reduce((a,b)=>a+b,0)/P.length*100):null;
  return`<div class="c"><div class="row"><h2>Resumo de hoje</h2>${p!=null?`<b class="n g hbig">${p}%</b>`:""}</div>${p!=null?hBar(p):'<p class="mu">Cadastre cuidados ou refeições para acompanhar o progresso.</p>'}${L}</div>`}
 function hComp(){const i=hProx();return`<div class="c"><h2>📅 Próximo compromisso</h2>${i?`<b>${e(i.t)}</b><div class="mu">${br(i.date)} ${i.time?"às "+e(i.time):"(sem horário)"}</div><div class="g" id="hcd">${hFalta(i)}</div><input aria-label="Local do compromisso" placeholder="Adicionar local" value="${e(i.local||"")}" onchange="hLocal('${i.id}',this.value)">${i.obs?`<p class="mu">${e(i.obs)}</p>`:""}`:'<p class="mu">Nenhum compromisso futuro. Adicione um no calendário.</p>'}<button onclick="pzs='cal';go('dia')">Abrir calendário</button></div>`}
